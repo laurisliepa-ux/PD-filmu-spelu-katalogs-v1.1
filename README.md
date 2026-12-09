@@ -1,4 +1,4 @@
-# Filmu un spēļu katalogs (v0.2)
+# Filmu un spēļu katalogs (v0.3)
 
 Vienkārša Python programma filmu un datorspēļu pierakstīšanai.
 Galvenā repozitorija
