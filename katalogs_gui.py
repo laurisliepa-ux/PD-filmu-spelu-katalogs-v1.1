@@ -2,8 +2,87 @@ import tkinter as tk  # Importē Tkinter bibliotēku grafiskā loga izveidei
 from tkinter import messagebox  # Importē ziņojumu logus (brīdinājumiem un kļūdām)
 import json  # Importē JSON moduli datu saglabāšanai un nolasīšanai failā
 import os  # Importē OS moduli, lai pārbaudītu, vai fails eksistē
+import random  # Importē random moduli nejauša CAPTCHA koda un līniju ģenerēšanai
+import string  # Importē string moduli, lai ērti dabūtu lielos burtus un ciparus
 
 FAILA_NOSAUKUMS = "katalogs.json"  # Definē faila nosaukumu, kurā glabāsies dati
+
+def parbaudit_captcha():  # Definē funkciju, kas parāda CAPTCHA pārbaudes logu pirms kataloga atvēršanas
+    rezultats = {"izdevas": False}  # Saglabā informāciju, vai lietotājs veiksmīgi ievadīja kodu
+    pareizais_kods = {"teksts": ""}  # Saglabā pašreizējo ģenerēto CAPTCHA kodu
+
+    captcha_logs = tk.Tk()  # Izveido atsevišķu logu CAPTCHA pārbaudei
+    captcha_logs.title("Drošības pārbaude (CAPTCHA)")  # Uzstāda CAPTCHA loga virsrakstu
+    captcha_logs.geometry("360x250")  # Uzstāda CAPTCHA loga izmēru
+    captcha_logs.configure(bg="#f0f4f8")  # Uzstāda fona krāsu
+    captcha_logs.resizable(False, False)  # Aizliedz mainīt loga izmēru
+
+    tk.Label(captcha_logs, text="🤖 Pierādi, ka neesi robots!", font=("Segoe UI", 12, "bold"), bg="#f0f4f8", fg="#1e293b").pack(pady=(12, 8))  # Virsraksts
+
+    audekla_ramis = tk.Frame(captcha_logs, bg="#f0f4f8")  # Rāmis zīmējumam un atjaunošanas pogai
+    audekla_ramis.pack(pady=5)  # Novieto rāmi logā
+
+    audekls = tk.Canvas(audekla_ramis, width=200, height=65, bg="#ffffff", highlightthickness=1, highlightbackground="#cbd5e1")  # Izveido zīmēšanas laukumu CAPTCHA kodam
+    audekls.pack(side=tk.LEFT, padx=(0, 8))  # Novieto laukumu kreisajā pusē
+
+    def generet_kodu():  # Funkcija, kas uzzīmē jaunu nejaušu CAPTCHA kodu
+        audekls.delete("all")  # Notīra iepriekšējo zīmējumu
+        simboli = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # Simboli bez viegli sajaucamiem burtiem (O, 0, I, 1)
+        kods = "".join(random.choices(simboli, k=5))  # Izvēlas 5 nejaušus simbolus
+        pareizais_kods["teksts"] = kods  # Saglabā pareizo atbildi
+
+        # Uzzīmē traucējošas līnijas fonā
+        for _ in range(6):  # Cikls 6 līnijām
+            x1, y1 = random.randint(0, 200), random.randint(0, 65)  # Sākuma koordinātas
+            x2, y2 = random.randint(0, 200), random.randint(0, 65)  # Beigu koordinātas
+            krasa = random.choice(["#94a3b8", "#cbd5e1", "#64748b", "#93c5fd"])  # Nejauša gaiša krāsa
+            audekls.create_line(x1, y1, x2, y2, fill=krasa, width=2)  # Uzzīmē līniju
+
+        # Uzzīmē katru simbolu nedaudz citā augstumā, leņķī un krāsā
+        for i, burts in enumerate(kods):  # Iet cauri katram no 5 simboliem
+            x = 25 + i * 36  # Aprēķina horizontālo pozīciju
+            y = random.randint(25, 42)  # Nejaušs vertikālais novirzījums
+            lenkis = random.randint(-25, 25)  # Nejaušs burta pagrieziena leņķis
+            krasa = random.choice(["#0f172a", "#1d4ed8", "#b91c1c", "#047857", "#6d28d9"])  # Tumša teksta krāsa
+            audekls.create_text(x, y, text=burts, font=("Courier New", 20, "bold"), fill=krasa, angle=lenkis)  # Uzzīmē simbolu
+
+        # Uzzīmē traucējošus punktus pa virsu
+        for _ in range(35):  # Cikls 35 punktiem
+            px, py = random.randint(0, 200), random.randint(0, 65)  # Nejaušas punkta koordinātas
+            audekls.create_oval(px, py, px+2, py+2, fill="#475569", outline="")  # Uzzīmē mazu punktu
+
+    poga_jauns = tk.Button(audekla_ramis, text="🔄", command=generet_kodu, font=("Segoe UI", 12), bg="#e2e8f0", relief=tk.FLAT, padx=8, pady=12, cursor="hand2")  # Poga koda maiņai
+    poga_jauns.pack(side=tk.LEFT)  # Novieto pogu blakus CAPTCHA attēlam
+
+    tk.Label(captcha_logs, text="Ievadi redzamos simbolus:", font=("Segoe UI", 9), bg="#f0f4f8", fg="#475569").pack(pady=(5, 2))  # Instrukcijas teksts
+    ievade_captcha = tk.Entry(captcha_logs, width=20, font=("Segoe UI", 12, "bold"), justify="center", relief=tk.SOLID, bd=1)  # Ievades lauks kodam
+    ievade_captcha.pack(pady=4)  # Novieto ievades lauku
+    ievade_captcha.focus()  # Automātiski ieliek kursoru ievades laukā
+
+    def apstiprinat(event=None):  # Funkcija ievadītā koda pārbaudei (strādā arī ar Enter taustiņu)
+        ievaditais = ievade_captcha.get().strip().upper()  # Nolasa tekstu un pārvērš par lielajiem burtiem
+        if ievaditais == pareizais_kods["teksts"]:  # Pārbauda, vai sakrīt ar ģenerēto kodu
+            rezultats["izdevas"] = True  # Atzīmē, ka pārbaude ir izieta
+            captcha_logs.destroy()  # Aizver CAPTCHA logu
+        else:  # Ja kods ir nepareizs
+            messagebox.showerror("Nepareizs kods", "Simboli nesakrīt! Mēģini vēlreiz.")  # Parāda kļūdu
+            ievade_captcha.delete(0, tk.END)  # Notīra ievades lauku
+            generet_kodu()  # Uzģenerē jaunu kodu
+
+    captcha_logs.bind("<Return>", apstiprinat)  # Ļauj apstiprināt kodu, nospiežot Enter taustiņu
+
+    poga_turpinat = tk.Button(captcha_logs, text="Turpināt", command=apstiprinat, font=("Segoe UI", 10, "bold"), bg="#3b82f6", fg="white", activebackground="#2563eb", relief=tk.FLAT, padx=20, pady=5, cursor="hand2")  # Apstiprināšanas poga
+    poga_turpinat.pack(pady=10)  # Novieto pogu logā
+
+    generet_kodu()  # Uzģenerē pirmo CAPTCHA kodu loga atvēršanas brīdī
+    captcha_logs.mainloop()  # Uztur CAPTCHA logu atvērtu, līdz tas tiek aizvērts
+    return rezultats["izdevas"]  # Atgriež True (ja izdevās) vai False (ja logs tika aizvērts ar X)
+
+# --- PALAIŽAM CAPTCHA PĀRBAUDI PIRMS PROGRAMMAS ATVĒRŠANAS ---
+if not parbaudit_captcha():  # Ja lietotājs aizvēra CAPTCHA logu bez pareiza koda ievades
+    raise SystemExit  # Pilnībā aptur programmu un neatver katalogu
+
+# --- TĀLĀK SEKO GALVENĀ KATALOGA PROGRAMMA ---
 
 # Izveido sākotnējo sarakstu, ko izmantot, ja datu fails vēl neeksistē
 sakuma_dati = [
@@ -94,8 +173,8 @@ def dzest_ierakstu():  # Definē funkciju izvēlētā ieraksta dzēšanai
 # --- LOGA UN VIZUĀLĀ NOFORMĒJUMA IZVEIDE ---
 
 logs = tk.Tk()  # Izveido galveno programmas logu
-logs.title("Filmu un spēļu katalogs v1.0")  # Uzstāda loga virsrakstu
-logs.geometry("540x640")  # Palielina loga augstumu, lai poga apakšā būtu pilnībā redzama
+logs.title("Filmu un spēļu katalogs v1.1")  # Uzstāda loga virsrakstu
+logs.geometry("540x640")  # Uzstāda loga izmēru, lai pilnībā ietilptu arī apakšējā poga
 logs.configure(bg="#f0f4f8")  # Uzstāda gaiši zilganpelēku fona krāsu logam
 logs.resizable(False, False)  # Aizliedz mainīt loga izmēru, lai nesabojātu izkārtojumu
 
